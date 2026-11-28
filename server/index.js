@@ -8,6 +8,7 @@ import { displayBoard } from './display.js'
 import { leaderboard } from './leaderboard.js'
 import { publicQuestions, questions } from './questions/index.js'
 import { evaluate } from './judge.js'
+import { judgeMetrics, METRICS_CONTENT_TYPE } from './metrics.js'
 import { openDatabase, transaction } from './database.js'
 import { createOperation, finishOperation, operationView } from './operations.js'
 import { createRefereeRouter } from './referee.js'
@@ -43,6 +44,14 @@ app.use((req, res, next) => {
 })
 
 app.use(express.json())
+
+const loopbackAddresses = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1'])
+app.get('/metrics', (req, res) => {
+  if (!loopbackAddresses.has(req.socket.remoteAddress)) return res.status(403).end()
+  res.set('Cache-Control', 'no-store')
+  res.set('Content-Type', METRICS_CONTENT_TYPE)
+  res.send(judgeMetrics.render())
+})
 
 app.use(auth.authenticate)
 app.use('/api', (_req, res, next) => {
@@ -276,6 +285,10 @@ for (const mode of ['sample', 'submit']) {
         indicators: contracts,
         question: questions[question],
         mode,
+        onSummary: (summary) => {
+          if (process.env.NODE_ENV !== 'test')
+            console.log(JSON.stringify({ event: 'judge_completed', ...summary }))
+        },
       })
       if (!submitted) {
         checkActive(findOperation(req.params.id, user(req).id), version, 0, received)

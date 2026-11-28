@@ -113,3 +113,33 @@ sudo systemctl is-active pioneer-api go-judge nginx
 ```
 
 每条命令成功后再执行下一条；出现错误先停止并保留输出。不要用 `sudo -E` 或给整个安装脚本设置代理。APT 的 DIRECT 参数让软件源直连，应用更新使用离线缓存。`/etc/pioneer/api.env` 中旧的 `ADMIN_USERS`、`REFEREE_USERS` 可删除，其他认证配置和密钥保留。上线后重新登录，按 [管理权限验证步骤](keycloak.md#验证与权限变化) 检查普通用户和管理员。
+
+## 评测并发与性能观测
+
+### go-judge 并发度（`-parallelism`）
+
+`server/provision.sh` 会始终显式传入 `-parallelism`，避免 `go-judge` 默认按 `NumCPU()` 并发编译而在高核数、有限内存机器上触发 OOM。默认策略按宿主机内存与核数保守取值：
+
+- 内存 `>= 12 GiB` 且 CPU `>= 4` 核：默认 `3`
+- 内存 `>= 7.5 GiB` 且 CPU `>= 2` 核：默认 `2`
+- 其余（例如 4 GiB 本地 Lima 开发机）：默认 `1`
+
+需要显式调整时，可在维护窗口通过 `GO_JUDGE_PARALLELISM` 覆盖并重跑基础环境脚本：
+
+```sh
+sudo env GO_JUDGE_PARALLELISM=4 sh server/provision.sh
+```
+
+注意：`deploy/server/update.sh` 会在 `server/provision.sh` 发生变化时中止纯应用升级，提示先在维护窗口更新评测基础环境。
+
+### 评测指标与结构化日志
+
+`pioneer-api` 在回环地址暴露 Prometheus 指标端点 `http://127.0.0.1:3001/metrics`（Nginx 只转发 `/api/`，且后端校验仅允许回环来源访问），供本机 Prometheus / Grafana Alloy 抓取：
+
+- `pioneer_judge_inflight{mode}`、`pioneer_sandbox_inflight{stage}`：当前评测并发与 `go-judge` 在途请求数
+- `pioneer_sandbox_queue_wait_seconds{stage,language}`：估算的 `go-judge` 排队等待耗时分布
+- `pioneer_judge_stage_duration_seconds{stage,language}`：`analyze` / `compile` / `run` 各阶段墙钟耗时分布
+- `pioneer_judge_compile_memory_bytes{language}`、`pioneer_judge_run_memory_bytes{language}`：编译与运行峰值内存分布
+- `pioneer_judge_total_duration_seconds{mode,language,verdict}`、`pioneer_judge_evaluations_total{mode,language,verdict}`：端到端评测耗时与吞吐计数
+
+生产模式下，每次 `sample` / `submit` 评测结束还会向 `stdout`（`journalctl -u pioneer-api`）输出一条 `event: "judge_completed"` 的单行 JSON 摘要，便于赛后离线统计各语言编译/运行耗时、排队延迟与内存峰值。
