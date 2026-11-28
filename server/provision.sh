@@ -18,9 +18,31 @@ case "$arch" in
   *) echo "不支持的架构：$arch" >&2; exit 1 ;;
 esac
 
-# 只有脚本变化或上次安装未完成时才安装，日常启动不访问软件源。
+if [ -n "${GO_JUDGE_PARALLELISM:-}" ]; then
+  case "$GO_JUDGE_PARALLELISM" in
+    ''|0*|*[!0-9]*)
+      echo "GO_JUDGE_PARALLELISM 必须是正整数：$GO_JUDGE_PARALLELISM" >&2
+      exit 1
+      ;;
+  esac
+  go_judge_parallelism=$GO_JUDGE_PARALLELISM
+else
+  # 不省略 -parallelism，避免 go-judge 默认按 NumCPU() 并发编译导致内存溢出；
+  # 按宿主机内存与核数给保守默认值，兼顾 4 GiB 本地 Lima 虚拟机与生产机。
+  mem_mib=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
+  cpu_count=$(nproc)
+  if [ "$mem_mib" -ge 12000 ] && [ "$cpu_count" -ge 4 ]; then
+    go_judge_parallelism=3
+  elif [ "$mem_mib" -ge 7500 ] && [ "$cpu_count" -ge 2 ]; then
+    go_judge_parallelism=2
+  else
+    go_judge_parallelism=1
+  fi
+fi
+
+# 只有脚本或并发配置变化、或上次安装未完成时才执行，日常启动不访问软件源。
 state_dir=/var/lib/pioneer-judge
-script_hash=$(sha256sum "$0" | cut -d ' ' -f 1)
+script_hash=$({ cat "$0"; printf '\nparallelism=%s\n' "$go_judge_parallelism"; } | sha256sum | cut -d ' ' -f 1)
 if [ -f "$state_dir/provision.sha256" ] && [ "$(cat "$state_dir/provision.sha256")" = "$script_hash" ]; then
   exit 0
 fi
@@ -89,13 +111,13 @@ symLink:
 EOF
 } > /etc/pioneer-judge-mount.yaml
 
-cat > /etc/systemd/system/go-judge.service <<'EOF'
+cat > /etc/systemd/system/go-judge.service <<EOF
 [Unit]
 Description=Pioneer code execution sandbox
 After=network.target
 
 [Service]
-ExecStart=/usr/local/bin/go-judge -http-addr 127.0.0.1:5050 -parallelism 1 -mount-conf /etc/pioneer-judge-mount.yaml
+ExecStart=/usr/local/bin/go-judge -http-addr 127.0.0.1:5050 -parallelism ${go_judge_parallelism} -mount-conf /etc/pioneer-judge-mount.yaml
 
 [Install]
 WantedBy=multi-user.target
