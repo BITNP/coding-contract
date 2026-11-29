@@ -14,6 +14,10 @@ test('每种可选语言都有起始模板且支持通用指标', () => {
       [],
     )
   }
+  assert.match(templates.java, /BufferedReader/)
+  assert.match(templates.java, /StringTokenizer/)
+  assert.match(templates.java, /static int nextInt/)
+  assert.match(templates.java, /static long nextLong/)
 })
 
 test('语法指标及继承规则仅开放给具备精确分析器的语言', () => {

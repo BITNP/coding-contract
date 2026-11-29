@@ -39,7 +39,47 @@ export const templates = {
   cpp: '#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n  \n  return 0;\n}\n',
   c: '#include <stdio.h>\n\nint main(void) {\n  \n  return 0;\n}\n',
   python: 'import sys\n\ntext = sys.stdin.read()\n',
-  java: 'import java.io.*;\nimport java.util.*;\n\npublic class Main {\n  public static void main(String... args) throws IOException {\n    \n  }\n}\n',
+  java: `import java.io.*;
+import java.util.*;
+
+public class Main {
+  static final BufferedReader IN = new BufferedReader(new InputStreamReader(System.in));
+  static StringTokenizer tokens = new StringTokenizer("");
+
+  // 读取下一个以空白分隔的内容。
+  static String next() throws IOException {
+    while (!tokens.hasMoreTokens()) {
+      String line = IN.readLine();
+      if (line == null) return null;
+      tokens = new StringTokenizer(line);
+    }
+    return tokens.nextToken();
+  }
+
+  static int nextInt() throws IOException {
+    return Integer.parseInt(next());
+  }
+
+  static long nextLong() throws IOException {
+    return Long.parseLong(next());
+  }
+
+  public static void main(String[] args) throws IOException {
+    // 示例：读取 n 个整数。
+    // int n = nextInt();
+    // int[] values = new int[n];
+    // for (int i = 0; i < n; i++) values[i] = nextInt();
+
+    // 示例：逐行读取地图或字符串。
+    // int rows = nextInt();
+    // String[] grid = new String[rows];
+    // for (int i = 0; i < rows; i++) grid[i] = next();
+
+    // 在这里完成计算，并输出结果。
+    // System.out.println(1);
+  }
+}
+`,
   javascript: "const text = require('fs').readFileSync(0, 'utf8')\n",
   typescript: "import { readFileSync } from 'fs'\n\nconst text = readFileSync(0, 'utf8')\n",
   go: 'package main\n\nfunc main() {\n  \n}\n',
