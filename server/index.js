@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { authConfig, createAuth, mayAdmin } from './auth.js'
 import { createAdminRouter } from './admin.js'
-import { displayBoard } from './display.js'
+import { displayBoard, personalRecordSummary } from './display.js'
 import { leaderboard } from './leaderboard.js'
 import { publicQuestions, questions } from './questions/index.js'
 import { evaluate } from './judge.js'
@@ -117,6 +117,9 @@ app.use('/api/referee', createRefereeRouter({ db, auth }))
 
 app.get('/api/records/best', (req, res) => {
   res.json(statements.best.get(user(req).id))
+})
+app.get('/api/records/summary', (req, res) => {
+  res.set('Cache-Control', 'no-store').json(personalRecordSummary(db, user(req).id))
 })
 
 app.use('/api/operations', (req, _res, next) => {

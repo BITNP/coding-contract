@@ -66,6 +66,8 @@ VITE_API_BASE_URL=https://api.example.com/api pnpm build
 
 同域 Nginx 配置及部署步骤见 [部署说明](docs/deployment.md)。
 
+排行榜支持在全局、题目和语言最高分榜之间切换，并按用户各自的分类最佳成绩排名；列表由用户滚动查看。登录后点击右上角头像，可查看自己的全局、题目和语言最佳记录及每条记录使用的词条组合。
+
 静态服务器启用 JS、CSS、SVG 的 Brotli 或 gzip 压缩，并正确返回 WebP 与 WOFF2 的 MIME 类型。当前产物使用固定文件名，使用 ETag 或 Last-Modified 协商缓存，避免设置长期 `immutable` 缓存导致更新后仍加载旧文件。
 
 ## 更新与排错

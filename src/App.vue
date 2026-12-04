@@ -9,11 +9,13 @@ import { api } from './api'
 import UiButton from './components/UiButton.vue'
 import SweepOverlay from './components/SweepOverlay.vue'
 import GameDialog from './components/GameDialog.vue'
+import PersonalRecordsDialog from './components/PersonalRecordsDialog.vue'
 
 const route = useRoute()
 const router = useRouter()
 const inOperation = computed(() => route.path.startsWith('/operation/'))
 const loginOpen = ref(false)
+const recordsOpen = ref(false)
 const helpOpen = ref(false)
 const loginError = ref('')
 const helpSteps = [
@@ -60,6 +62,15 @@ async function signOut() {
   await api.logout()
   await refreshSession()
   loginOpen.value = false
+  recordsOpen.value = false
+  router.push('/')
+}
+function openAccount() {
+  if (user.value) recordsOpen.value = true
+  else loginOpen.value = true
+}
+function goFromRecords() {
+  recordsOpen.value = false
   router.push('/')
 }
 </script>
@@ -85,8 +96,11 @@ async function signOut() {
             <UiButton kind="ghost" icon-only aria-label="作战指引" @click="helpOpen = true"
               ><CircleHelp :size="23"
             /></UiButton>
-            <UiButton kind="ghost" @click="loginOpen = true"
-              ><UserRound :size="22" /><span>{{ user?.name || '访客' }}</span></UiButton
+            <UiButton kind="ghost" @click="openAccount"
+              ><img v-if="user?.avatar" class="header-avatar" :src="user.avatar" alt="" referrerpolicy="no-referrer" /><UserRound
+                v-else
+                :size="22"
+              /><span>{{ user?.name || '访客' }}</span></UiButton
             >
           </div>
         </header>
@@ -111,6 +125,12 @@ async function signOut() {
           <UiButton v-else kind="primary" @click="loginOpen = false">访客体验<ArrowUpRight :size="18" /></UiButton>
         </template>
       </GameDialog>
+      <PersonalRecordsDialog
+        v-model:show="recordsOpen"
+        :user="user"
+        @logout="signOut"
+        @go="goFromRecords"
+      />
       <GameDialog v-model:show="helpOpen" title="作战指引" :width="560">
         <div v-for="(step, index) in helpSteps" :key="step.title" class="help-step">
           <b class="num">{{ String(index + 1).padStart(2, '0') }}</b>

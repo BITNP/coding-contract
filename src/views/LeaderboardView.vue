@@ -1,24 +1,45 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { Clock3, Code2, Trophy } from 'lucide-vue-next'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { ArrowRight, ChevronDown, Clock3, Code2, Trophy } from 'lucide-vue-next'
 import { api } from '../api'
+import { buildLeaderboards, rankRecords } from '../leaderboard'
 import Halftone from '../components/Halftone.vue'
 import Digits from '../components/Digits.vue'
 import IndicatorStrip from '../components/IndicatorStrip.vue'
+import UiButton from '../components/UiButton.vue'
+import UiMenu from '../components/UiMenu.vue'
 
-const interval = 12_000
-const perPage = 10
+const refreshInterval = 15_000
 const accents = ['#efb811', '#c9cdd3', '#ff640c']
-const entries = ref([])
+const router = useRouter()
+const records = ref([])
 const status = ref('loading')
 const syncedAt = ref('')
-const page = ref(0)
+const boardKey = ref('global')
 
+const boards = computed(() => buildLeaderboards(records.value))
+const activeBoard = computed(
+  () => boards.value.find(({ key }) => key === boardKey.value) || boards.value[0],
+)
+const entries = computed(() => rankRecords(records.value, activeBoard.value?.filter))
 const podium = computed(() => accents.map((_, index) => entries.value[index]))
 const rest = computed(() => entries.value.slice(3))
-const pages = computed(() => Math.max(1, Math.ceil(rest.value.length / perPage)))
-const current = computed(() => page.value % pages.value)
-const rows = computed(() => rest.value.slice(current.value * perPage, (current.value + 1) * perPage))
+const scopeOptions = [
+  { key: 'global', label: '全局' },
+  { key: 'question', label: '题目' },
+  { key: 'language', label: '语言' },
+]
+const scope = computed(() => activeBoard.value?.scope || 'global')
+const scopeLabel = computed(() => scopeOptions.find(({ key }) => key === scope.value)?.label || '全局')
+const detailOptions = computed(() =>
+  boards.value
+    .filter((board) => board.scope === scope.value)
+    .map((board) => ({ key: board.key, label: board.shortTitle })),
+)
+const detailLabel = computed(() =>
+  scope.value === 'global' ? '全局最高分' : activeBoard.value?.shortTitle || '选择分类',
+)
 const statusText = { loading: '正在同步', live: '实时同步', offline: '连接中断 · 正在重试' }
 const emptyText = { loading: '正在同步排行榜', live: '暂无上榜记录', offline: '排行榜连接中断' }
 
@@ -33,7 +54,8 @@ function clock(ms) {
 
 async function load() {
   try {
-    entries.value = await api.leaderboard()
+    const data = await api.display()
+    records.value = data.records || []
     syncedAt.value = new Date().toLocaleTimeString('zh-CN', { hour12: false })
     status.value = 'live'
   } catch {
@@ -41,10 +63,24 @@ async function load() {
   }
 }
 
-const timer = setInterval(async () => {
-  await load()
-  page.value++
-}, interval)
+function chooseScope(nextScope) {
+  const board = boards.value.find((item) => item.scope === nextScope)
+  boardKey.value = board?.key || 'global'
+}
+
+function chooseBoard(key) {
+  boardKey.value = key
+}
+
+watch(
+  boards,
+  (next) => {
+    if (!next.some(({ key }) => key === boardKey.value)) boardKey.value = 'global'
+  },
+  { deep: false },
+)
+
+const timer = setInterval(load, refreshInterval)
 onMounted(load)
 onBeforeUnmount(() => clearInterval(timer))
 
@@ -63,6 +99,7 @@ const toggleFullscreen = () =>
         <div class="board-decoration">▲ ▲ ▲ ▲<span /></div>
       </div>
       <div class="board-meta">
+        <UiButton kind="primary" @click="router.push('/')"><ArrowRight :size="18" />前往作战</UiButton>
         <div class="board-count">
           <strong><Digits :value="pad(entries.length)" /></strong><span>上榜人数</span>
         </div>
@@ -71,6 +108,31 @@ const toggleFullscreen = () =>
         >
       </div>
     </header>
+
+    <section class="board-controls">
+      <div class="board-picker">
+        <span>榜单范围</span>
+        <UiMenu
+          v-slot="{ toggle }"
+          :options="scopeOptions"
+          @select="chooseScope"
+        >
+          <UiButton kind="dark" @click="toggle">{{ scopeLabel }}<ChevronDown :size="16" /></UiButton>
+        </UiMenu>
+        <UiMenu
+          v-if="scope !== 'global'"
+          v-slot="{ toggle }"
+          :options="detailOptions"
+          @select="chooseBoard"
+        >
+          <UiButton kind="dark" @click="toggle">{{ detailLabel }}<ChevronDown :size="16" /></UiButton>
+        </UiMenu>
+      </div>
+      <div class="board-caption">
+        <span>{{ activeBoard?.title }}</span>
+        <small>上下滚动查看该榜单全部记录</small>
+      </div>
+    </section>
 
     <section v-if="entries.length" class="board-body">
       <TransitionGroup appear name="podium" tag="ol" class="podium">
@@ -103,11 +165,11 @@ const toggleFullscreen = () =>
             /></span>
             <h2>{{ entry.name }}</h2>
             <p class="podium-meta">
-              <span><Code2 />{{ entry.language }}</span>
+              <span><Code2 />{{ entry.language.name }}</span>
               <span><Clock3 /><b>{{ clock(entry.durationMs) }}</b></span>
             </p>
             <div class="entry-question">
-              <span>{{ entry.question }}</span>
+              <span>{{ entry.question.title }}</span>
               <IndicatorStrip :ids="entry.contracts" />
             </div>
             <span class="score"
@@ -118,14 +180,14 @@ const toggleFullscreen = () =>
         </li>
       </TransitionGroup>
 
-      <div class="board-list" :style="{ '--interval': `${interval}ms` }">
-        <Transition name="board-page" mode="out-in">
-          <TransitionGroup :key="current" appear name="row" tag="ol" class="rows">
+      <div class="board-list">
+        <div v-scroll-fade class="rows-scroll">
+          <TransitionGroup :key="activeBoard.key" appear name="row" tag="ol" class="rows">
             <li
-              v-for="(entry, index) in rows"
+              v-for="(entry, index) in rest"
               :key="entry.id"
               class="row"
-              :style="{ gridRow: index + 1, '--i': index }"
+              :style="{ '--i': index }"
             >
               <b class="row-rank num">{{ pad(entry.rank) }}</b>
               <span class="avatar"
@@ -139,10 +201,10 @@ const toggleFullscreen = () =>
               /></span>
               <div class="row-copy">
                 <h3>{{ entry.name }}</h3>
-                <p><Code2 />{{ entry.language }}<i /><Clock3 />{{ clock(entry.durationMs) }}</p>
+                <p><Code2 />{{ entry.language.name }}<i /><Clock3 />{{ clock(entry.durationMs) }}</p>
               </div>
               <div class="entry-question">
-                <span>{{ entry.question }}</span>
+                <span>{{ entry.question.title }}</span>
                 <IndicatorStrip :ids="entry.contracts" />
               </div>
               <span class="score"
@@ -150,16 +212,8 @@ const toggleFullscreen = () =>
               /></span>
             </li>
           </TransitionGroup>
-        </Transition>
-        <p v-if="!rest.length" class="rows-vacant">- 虚位以待 -</p>
-        <footer v-if="pages > 1" class="pager">
-          <span class="num">
-            {{ pad(rows[0].rank) }} – {{ pad(rows.at(-1).rank) }}<small> / {{ pad(entries.length) }}</small>
-          </span>
-          <span class="pager-track">
-            <i v-for="n in pages" :key="n" :class="{ active: n - 1 === current }" />
-          </span>
-        </footer>
+          <p v-if="!rest.length" class="rows-vacant">- 虚位以待 -</p>
+        </div>
       </div>
     </section>
 
@@ -180,8 +234,8 @@ const toggleFullscreen = () =>
   z-index: 1;
   height: calc(100dvh - var(--page-bottom));
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: 2.6vmin;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 1.8vmin;
   padding: 2.4vmin 0 2vmin;
   user-select: none;
 }
@@ -299,6 +353,43 @@ const toggleFullscreen = () =>
 .board-status[data-status='offline'] i {
   background: var(--red);
   box-shadow: 0 0 1.4vmin var(--red);
+}
+
+.board-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2vmin;
+}
+.board-picker {
+  display: flex;
+  align-items: center;
+  gap: 1vmin;
+}
+.board-picker > span {
+  margin-right: 0.6vmin;
+  font-size: 1.3vmin;
+  letter-spacing: 0.16em;
+  color: var(--muted);
+}
+.board-controls :deep(.ui-button) {
+  height: 3.8vmin;
+  min-width: 12vmin;
+  font-size: 1.45vmin;
+}
+.board-caption {
+  display: flex;
+  align-items: center;
+  gap: 1.4vmin;
+}
+.board-caption span {
+  font-size: 1.7vmin;
+  letter-spacing: 0.08em;
+  color: var(--text);
+}
+.board-caption small {
+  font-size: 1.1vmin;
+  color: var(--muted);
 }
 
 .board-body {
@@ -464,8 +555,14 @@ h3 {
 .board-list {
   --columns: 8vmin 5.6vmin minmax(0, 1fr) 34vmin 13vmin;
   min-height: 0;
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  position: relative;
+}
+.rows-scroll {
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 1.2vmin;
 }
 .row {
   display: grid;
@@ -475,8 +572,7 @@ h3 {
   padding-right: 2.6vmin;
 }
 .rows {
-  grid-area: 1 / 1;
-  grid-template-rows: repeat(10, minmax(0, 1fr));
+  grid-auto-rows: 6.6vmin;
   gap: 0.9vmin;
 }
 .row {
@@ -571,7 +667,9 @@ h3 {
   height: 3vmin;
 }
 .rows-vacant {
-  grid-area: 1 / 1;
+  min-height: 16vmin;
+  display: grid;
+  place-items: center;
   align-self: center;
   text-align: center;
   font-size: 2.4vmin;
@@ -647,7 +745,7 @@ h3 {
     transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .row-enter-active {
-  transition-delay: calc(var(--i) * 45ms);
+  transition-delay: 0ms;
 }
 .podium-enter-from,
 .podium-leave-to {
@@ -674,6 +772,21 @@ h3 {
   .board-body {
     grid-template-columns: minmax(0, 1fr);
   }
+  .leaderboard {
+    grid-template-rows: auto auto minmax(420px, 1fr);
+  }
+  .board-controls {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .board-picker {
+    flex-wrap: wrap;
+  }
+  .board-controls :deep(.ui-button) {
+    height: 34px;
+    min-width: 100px;
+    font-size: 13px;
+  }
   .podium-card {
     min-height: 110px;
   }
@@ -681,7 +794,7 @@ h3 {
     min-height: 54px;
   }
   .rows {
-    grid-template-rows: none;
+    grid-auto-rows: 54px;
   }
   .podium-card h2, .row-copy h3 {
     font-size: 16px;
