@@ -25,14 +25,13 @@ export const groups = [
     variants: [
       { level: 1, description: '禁用大模型思考模式' },
       { level: 2, description: '禁用大模型思考模式，参数量上限 10B', inherits: ['ancient-1'] },
-      { level: 3, description: '禁用大模型及代码补全工具', key: true },
+      { level: 3, description: '禁用大模型及代码补全工具' },
     ],
   },
   {
     id: 'shrink',
     name: '改写：谜语人',
     column: 5,
-    requires: ['ancient-3'],
     variants: [
       {
         level: 1,
@@ -66,7 +65,6 @@ export const groups = [
     id: 'memory',
     name: '环境：内存枯竭',
     column: 6,
-    requires: ['ancient-3'],
     variants: [
       { level: 1, description: '运行内存上限 16 MB', checks: [{ type: 'maxMemory', limit: 16_000_000 }] },
       { level: 2, description: '运行内存上限 4 MB', checks: [{ type: 'maxMemory', limit: 4_000_000 }] },
@@ -94,7 +92,6 @@ export const groups = [
     id: 'linear',
     name: '控制：线性思维',
     column: 7,
-    requires: ['ancient-3'],
     variants: [
       {
         level: 1,
@@ -113,7 +110,6 @@ export const groups = [
     id: 'vowels',
     name: '改写：失语症',
     column: 8,
-    requires: ['ancient-3'],
     variants: [
       {
         level: 1,
@@ -134,7 +130,6 @@ export const groups = [
     id: 'arithmetic',
     name: '控制：低等数学',
     column: 9,
-    requires: ['ancient-3'],
     variants: [
       {
         level: 1,
@@ -226,7 +221,7 @@ export const submitGraceMs = 90_000
 export const pointsOf = (ids) => ids.reduce((sum, id) => sum + contractById[id].points, 0)
 
 // 线下核验：verification 为 manual 的词条无法由评测机判断，只能由现场裁判确认。
-// 依赖这些词条的条款（requires）同样无法自动核验，未配对时一并失去有效分。
+// 古法编程不限制其他指标选择；其他指标仍由后端按 checks 自动核验。
 function dependsOnManual(id, seen = new Set()) {
   if (seen.has(id)) return false
   seen.add(id)

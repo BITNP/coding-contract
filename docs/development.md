@@ -39,7 +39,7 @@ ALLOW_GUEST=1 pnpm --dir server --ignore-workspace dev
 
 ## 裁判核验
 
-`verification: manual` 的条款（古法编程）及依赖它们的条款无法由评测机判断。选入这类条款并开始时，前端会提示寻找现场裁判；作战页显示 4 位配对码，裁判在 `/referee` 接入后即可开始监督。
+`verification: manual` 的条款（古法编程）无法由评测机判断。选入这类条款并开始时，前端会提示寻找现场裁判；作战页显示 4 位配对码，裁判在 `/referee` 接入后即可开始监督。古法编程不再作为其他指标的前置依赖，其他指标始终由后端自动核验。
 
 - 未配对：通过后按 `automaticPoints(contracts)` 结算有效成绩，`selectedScore` 保留所选总分，结算页同时展示两者。
 - 已配对：通过时 `review.status` 为 `pending`，`score` 保持 0 且不上榜；裁判在裁判端确认后按所选总分写入，驳回则保持 0 分。
