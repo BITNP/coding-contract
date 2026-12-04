@@ -165,6 +165,11 @@ test('拒绝过期评测，答错后可换题，任意一题通过即按当前�
   assert.deepEqual(record.contracts, change.indicators)
   assert.equal(record.score, passed.score)
   assert.equal((await request('/records/best')).score, passed.score)
+  const personal = await request('/records/summary')
+  assert.equal(personal.global.id, first.id)
+  assert.deepEqual(personal.global.contracts, change.indicators)
+  assert.equal(personal.questions[0].record.id, first.id)
+  assert.equal(personal.languages[0].record.id, first.id)
   const [summary] = (await request('/admin/operations?all=1')).operations
   const detail = await request(`/admin${path}`)
   assert.equal(summary.question, maze.title)

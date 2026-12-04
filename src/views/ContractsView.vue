@@ -83,7 +83,7 @@ async function begin(pairing) {
           开始后计时立即开始，配对可在作战过程中完成。
         </p>
         <p class="referee-warning">
-          也可以不配对直接开始。但未核验条款<strong>以及依赖它们的条款</strong>都不计入有效成绩：
+          也可以不配对直接开始。但未核验的<strong>古法编程条款本身</strong>不计入有效成绩，其他指标仍由后端核验：
         </p>
         <div class="referee-scores">
           <div><strong>{{ automatic }}</strong><span>未配对时的有效成绩</span></div>

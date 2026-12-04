@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { languages, templates } from '../shared/languages.js'
-import { indicators, checksFor, selectionErrors } from '../shared/contracts.js'
+import {
+  indicators,
+  checksFor,
+  selectionErrors,
+  manualContracts,
+  requiresReferee,
+  automaticPoints,
+} from '../shared/contracts.js'
 import { checkContracts } from '../shared/checks.js'
 import { sourceFacts } from '../src/sourceFacts.js'
 import { evaluate } from '../server/judge.js'
@@ -46,6 +53,26 @@ test('无效语言、词条、重复组和缺失依赖由服务端拒绝', async
     assert.ok(selectionErrors(ids, 'javascript').length)
   }
   await assert.rejects(evaluate({ source: '  ', language: 'c', indicators: [] }), { status: 400 })
+})
+
+test('古法编程仍需线下监督，但不再锁闭或传染其他指标', () => {
+  const formerlyLockedGroups = new Set(['shrink', 'memory', 'linear', 'vowels', 'arithmetic'])
+  const formerlyLocked = indicators.filter((item) => formerlyLockedGroups.has(item.group))
+  assert.ok(formerlyLocked.length)
+  assert.ok(formerlyLocked.every((item) => item.requires.length === 0 && !item.locked))
+  assert.deepEqual(
+    selectionErrors(['shrink-3', 'memory-1', 'linear-1', 'vowels-1', 'arithmetic-1'], 'cpp'),
+    [],
+  )
+
+  const mixed = ['ancient-3', 'shrink-3', 'memory-1']
+  assert.equal(requiresReferee(mixed), true)
+  assert.deepEqual(manualContracts(mixed), ['ancient-3'])
+  assert.equal(automaticPoints(mixed), 4)
+  assert.equal(requiresReferee(['shrink-3', 'memory-1']), false)
+  assert.equal(automaticPoints(['shrink-3', 'memory-1']), 4)
+  assert.equal(requiresReferee(['ancient-1']), true)
+  assert.equal(automaticPoints(['ancient-1']), 0)
 })
 
 test('非 C 系语法不会误用 C++ 的本地行数分析', () => {

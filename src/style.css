@@ -261,6 +261,13 @@ p {
   align-items: center;
   gap: var(--space-1);
 }
+.header-avatar {
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--panel);
+}
 .header-tools {
   display: flex;
   gap: var(--space-2);

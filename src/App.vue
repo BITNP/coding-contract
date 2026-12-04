@@ -9,11 +9,13 @@ import { api } from './api'
 import UiButton from './components/UiButton.vue'
 import SweepOverlay from './components/SweepOverlay.vue'
 import GameDialog from './components/GameDialog.vue'
+import PersonalRecordsDialog from './components/PersonalRecordsDialog.vue'
 
 const route = useRoute()
 const router = useRouter()
 const inOperation = computed(() => route.path.startsWith('/operation/'))
 const loginOpen = ref(false)
+const recordsOpen = ref(false)
 const helpOpen = ref(false)
 const loginError = ref('')
 const helpSteps = [
@@ -22,8 +24,8 @@ const helpSteps = [
     text: '点击卡片选入指标，再次点击取消选择。同组指标互相冲突，选入新等级会替换原有等级。',
   },
   {
-    title: '锁闭指标',
-    text: '选入金色锁闭指标后，带锁标记的指标随之开放；移除锁闭指标时，依赖它的指标会一并移除。',
+    title: '古法编程',
+    text: '古法编程三档都需要现场裁判核验；它不再限制其他指标的选择，其他指标均由后端自动核验。',
   },
   {
     title: '行动开始',
@@ -35,7 +37,7 @@ const helpSteps = [
   },
   {
     title: '线下核验',
-    text: '含「古法编程」等需现场核验的条款时，可请裁判在裁判端接入并配对；未配对时，这些条款及其依赖条款不计入有效成绩。配对后仍需裁判确认成绩。',
+    text: '选择「古法编程」时，可请裁判在裁判端接入并配对；未配对时只有古法编程本身不计入有效成绩，其他指标仍由后端核验并计分。配对后仍需裁判确认古法编程。',
   },
   {
     title: '结算',
@@ -60,6 +62,15 @@ async function signOut() {
   await api.logout()
   await refreshSession()
   loginOpen.value = false
+  recordsOpen.value = false
+  router.push('/')
+}
+function openAccount() {
+  if (user.value) recordsOpen.value = true
+  else loginOpen.value = true
+}
+function goFromRecords() {
+  recordsOpen.value = false
   router.push('/')
 }
 </script>
@@ -85,8 +96,11 @@ async function signOut() {
             <UiButton kind="ghost" icon-only aria-label="作战指引" @click="helpOpen = true"
               ><CircleHelp :size="23"
             /></UiButton>
-            <UiButton kind="ghost" @click="loginOpen = true"
-              ><UserRound :size="22" /><span>{{ user?.name || '访客' }}</span></UiButton
+            <UiButton kind="ghost" @click="openAccount"
+              ><img v-if="user?.avatar" class="header-avatar" :src="user.avatar" alt="" referrerpolicy="no-referrer" /><UserRound
+                v-else
+                :size="22"
+              /><span>{{ user?.name || '访客' }}</span></UiButton
             >
           </div>
         </header>
@@ -111,6 +125,12 @@ async function signOut() {
           <UiButton v-else kind="primary" @click="loginOpen = false">访客体验<ArrowUpRight :size="18" /></UiButton>
         </template>
       </GameDialog>
+      <PersonalRecordsDialog
+        v-model:show="recordsOpen"
+        :user="user"
+        @logout="signOut"
+        @go="goFromRecords"
+      />
       <GameDialog v-model:show="helpOpen" title="作战指引" :width="560">
         <div v-for="(step, index) in helpSteps" :key="step.title" class="help-step">
           <b class="num">{{ String(index + 1).padStart(2, '0') }}</b>

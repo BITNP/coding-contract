@@ -100,7 +100,7 @@ const refereeNote = computed(() => {
   if (review.value?.status === 'confirmed') return `裁判 ${review.value.by?.name ?? ''} 已确认成绩。`
   if (review.value?.status === 'rejected')
     return `裁判 ${review.value.by?.name ?? ''} 已驳回成绩：核验未通过，有效成绩记 0 分。`
-  return '部分词条没有经过裁判核验，有效得分偏少；依赖这些词条的条款同样不计分。'
+  return '古法编程没有经过裁判核验，因此有效得分不含古法编程；其他指标不受影响。'
 })
 const pairingOpen = ref(false)
 const masked = computed(() => senseLevel(ids.value))
@@ -699,10 +699,10 @@ onBeforeUnmount(() => {
           <div v-if="pairCode" class="pair-code"><span>配对码</span><strong>{{ pairCode }}</strong></div>
           <p>一名裁判可以同时监督多名参赛者。配对后，挑战结束仍需裁判确认成绩，确认后按所选成绩计入。</p>
           <p class="pair-warning" v-if="!finished">
-            当前未配对：即使通过，有效成绩也只有 {{ partialScore }} / {{ selectedScore }} 分，未核验条款及其依赖条款不计分。
+            当前未配对：即使通过，有效成绩也只有 {{ partialScore }} / {{ selectedScore }} 分，未核验的古法编程条款本身不计分，其他指标不受影响。
           </p>
           <p class="pair-warning" v-else>
-            作战已结束且未配对：有效成绩 {{ operation.score }} / {{ selectedScore }} 分，未核验条款及其依赖条款不计分。
+            作战已结束且未配对：有效成绩 {{ operation.score }} / {{ selectedScore }} 分，未核验的古法编程条款本身不计分，其他指标不受影响。
           </p>
         </template>
         <template v-else>
